@@ -4,8 +4,7 @@
 services:
   # Shodh Memory - Cognitive memory backend
   shodh:
-    build:
-      context: ./docker/shodh
+    image: varunshodh/shodh-memory:latest
     container_name: home-mind-shodh
     restart: unless-stopped
     environment:
@@ -13,9 +12,7 @@ services:
       - SHODH_PORT=3030
       - SHODH_DEV_API_KEY=${SHODH_API_KEY}
     volumes:
-      # Use SHODH_DATA_PATH env var for existing data, or default to named volume
-      - ${SHODH_DATA_PATH:-shodh_data}:/data
-      # Persist model cache to avoid re-downloading ONNX Runtime
+      - shodh_data:/data
       - shodh_cache:/root/.cache/shodh-memory
     ports:
       - "3030:3030"
@@ -24,21 +21,7 @@ services:
       interval: 30s
       timeout: 10s
       retries: 3
-      start_period: 5s
-    networks:
-      - home-mind
-
-  # Home Mind App - PWA frontend
-  app:
-    build:
-      context: ../home-mind-app
-      args:
-        VITE_DEFAULT_SERVER_URL: ${VITE_DEFAULT_SERVER_URL:-}
-        VITE_DEFAULT_API_TOKEN: ${VITE_DEFAULT_API_TOKEN:-}
-    container_name: home-mind-app
-    restart: unless-stopped
-    ports:
-      - "${APP_PORT:-4174}:80"
+      start_period: 15s
     networks:
       - home-mind
 
@@ -56,31 +39,17 @@ services:
       - LLM_PROVIDER=${LLM_PROVIDER:-anthropic}
       - LLM_MODEL=${LLM_MODEL:-}
       - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
-      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
-      - OPENAI_BASE_URL=${OPENAI_BASE_URL:-}
-      - OLLAMA_BASE_URL=${OLLAMA_BASE_URL:-}
       - HA_URL=${HA_URL}
       - HA_TOKEN=${HA_TOKEN}
       - HA_SKIP_TLS_VERIFY=${HA_SKIP_TLS_VERIFY:-false}
       - SHODH_URL=http://shodh:3030
       - SHODH_API_KEY=${SHODH_API_KEY}
       - MEMORY_TOKEN_LIMIT=${MEMORY_TOKEN_LIMIT:-1500}
-      - CONVERSATION_STORAGE=${CONVERSATION_STORAGE:-memory}
+      - CONVERSATION_STORAGE=sqlite
       - CONVERSATION_DB_PATH=/data/conversations.db
       - CUSTOM_PROMPT=${CUSTOM_PROMPT:-}
-      - DEVICE_OVERRIDES=${DEVICE_OVERRIDES:-}
       - CORS_ORIGINS=${CORS_ORIGINS:-}
-      - API_TOKEN=${API_TOKEN:-}
-      - STT_PROVIDER=${STT_PROVIDER:-none}
-      - STT_API_KEY=${STT_API_KEY:-}
-      - STT_BASE_URL=${STT_BASE_URL:-}
-      - STT_MODEL=${STT_MODEL:-}
-      - TTS_PROVIDER=${TTS_PROVIDER:-none}
-      - TTS_API_KEY=${TTS_API_KEY:-}
-      - TTS_BASE_URL=${TTS_BASE_URL:-}
-      - TTS_MODEL=${TTS_MODEL:-tts-1}
-      - TTS_VOICE=${TTS_VOICE:-alloy}
-      - TZ=${TZ:-Europe/Prague}
+      - TZ=America/New_York
     volumes:
       - conversation_data:/data
     depends_on:

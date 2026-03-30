@@ -139,9 +139,10 @@ export class LLMClient implements IChatEngine {
       );
     }
 
-    // 5. Extract final text response
-    const textContent = response.content.find((c) => c.type === "text");
-    const responseText = textContent?.type === "text" ? textContent.text : "";
+    // 5. Extract final text response (use last text block — web search puts the answer after search results)
+    const textBlocks = response.content.filter((c) => c.type === "text");
+    const lastTextBlock = textBlocks[textBlocks.length - 1];
+    const responseText = lastTextBlock?.type === "text" ? lastTextBlock.text : "";
 
     // 6. Store assistant response in conversation history
     if (conversationId && responseText) {
@@ -178,7 +179,7 @@ export class LLMClient implements IChatEngine {
   ): Promise<Anthropic.Message> {
     const stream = this.anthropic.messages.stream({
       model: this.config.llmModel,
-      max_tokens: isVoice ? 500 : 2048,
+      max_tokens: isVoice ? 1024 : 4096,
       system: systemPrompt,
       tools: HA_TOOLS,
       messages,
