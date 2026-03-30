@@ -1,3 +1,4 @@
+import { TavilyClient } from "tavily";
 import type { HomeAssistantClient, HistoryEntry } from "../ha/client.js";
 import type { IMemoryStore } from "../memory/interface.js";
 import type { IFactExtractor } from "./interface.js";
@@ -90,6 +91,22 @@ export async function handleToolCall(
           endTime
         );
         result = truncateHistory(history);
+        break;
+      }
+
+      case "web_search": {
+        const tavilyApiKey = process.env.TAVILY_API_KEY;
+        if (!tavilyApiKey) {
+          result = { error: "TAVILY_API_KEY not configured" };
+          break;
+        }
+        const client = new TavilyClient({ apiKey: tavilyApiKey });
+        const searchResult = await client.search(input.query as string);
+        result = searchResult.results.map((r: { title: string; url: string; content: string }) => ({
+          title: r.title,
+          url: r.url,
+          snippet: r.content,
+        }));
         break;
       }
 

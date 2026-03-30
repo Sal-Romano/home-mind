@@ -139,10 +139,12 @@ export class LLMClient implements IChatEngine {
       );
     }
 
-    // 5. Extract final text response (use last text block — web search puts the answer after search results)
-    const textBlocks = response.content.filter((c) => c.type === "text");
-    const lastTextBlock = textBlocks[textBlocks.length - 1];
-    const responseText = lastTextBlock?.type === "text" ? lastTextBlock.text : "";
+    // 5. Extract final text response (combine all text blocks — web search splits across multiple)
+    const responseText = response.content
+      .filter((c): c is Anthropic.TextBlock => c.type === "text")
+      .map((c) => c.text)
+      .join("\n\n")
+      .trim();
 
     // 6. Store assistant response in conversation history
     if (conversationId && responseText) {

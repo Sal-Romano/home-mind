@@ -185,11 +185,12 @@ export function buildSystemPrompt(
       ? DEFAULT_VOICE_IDENTITY
       : DEFAULT_IDENTITY;
 
-  const instructions = isVoice ? VOICE_INSTRUCTIONS : SYSTEM_INSTRUCTIONS;
+  const liteMode = process.env.LITE_PROMPT === "true";
+  const instructions = liteMode ? "" : (isVoice ? VOICE_INSTRUCTIONS : SYSTEM_INSTRUCTIONS);
 
   // Dynamic content that changes per request
   const layoutSection = homeLayout ? `\n\n${homeLayout}` : "";
-  const deviceSection = deviceCheatSheet ? `\n\n${deviceCheatSheet}` : "";
+  const deviceSection = (!liteMode && deviceCheatSheet) ? `\n\n${deviceCheatSheet}` : "";
   const dynamicContent = `
 ## Current Context:
 - Date/Time: ${dateTimeStr}

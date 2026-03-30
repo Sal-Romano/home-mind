@@ -50,6 +50,9 @@ services:
       - CUSTOM_PROMPT=${CUSTOM_PROMPT:-}
       - CORS_ORIGINS=${CORS_ORIGINS:-}
       - TZ=America/New_York
+      - LITE_PROMPT=${LITE_PROMPT:-false}
+      - ENABLE_WEB_SEARCH=${ENABLE_WEB_SEARCH:-false}
+      - TAVILY_API_KEY=${TAVILY_API_KEY:-}
     volumes:
       - conversation_data:/data
     depends_on:
