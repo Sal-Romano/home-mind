@@ -73,14 +73,29 @@ export async function handleToolCall(
         result = await ha.searchEntities(input.query as string);
         break;
 
-      case "call_service":
-        result = await ha.callService(
-          input.domain as string,
-          input.service as string,
-          input.entity_id as string | undefined,
-          input.data as Record<string, unknown> | undefined
-        );
+      case "call_service": {
+        const domain = input.domain as string;
+        // Fire-and-forget for slow services that HA blocks on (covers, vacuums, etc.)
+        // These devices take seconds to physically actuate but the LLM doesn't need the confirmation
+        const fireAndForget = new Set(["cover", "vacuum", "lawn_mower", "valve"]);
+        if (fireAndForget.has(domain)) {
+          ha.callService(
+            domain,
+            input.service as string,
+            input.entity_id as string | undefined,
+            input.data as Record<string, unknown> | undefined
+          ).catch((e) => console.log(`[tool] call_service fire-and-forget failed: ${e}`));
+          result = { success: true, fire_and_forget: true };
+        } else {
+          result = await ha.callService(
+            domain,
+            input.service as string,
+            input.entity_id as string | undefined,
+            input.data as Record<string, unknown> | undefined
+          );
+        }
         break;
+      }
 
       case "get_history": {
         const startTime = normalizeTimestamp(input.start_time as string | undefined);
