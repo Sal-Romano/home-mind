@@ -75,24 +75,35 @@ export async function handleToolCall(
 
       case "call_service": {
         const domain = input.domain as string;
+        const service = input.service as string;
+        const entityId = input.entity_id as string | undefined;
+        let data = input.data as Record<string, unknown> | undefined;
+
+        // Climate service translation: if the thermostat is in heat_cool mode and the LLM
+        // sent only 'temperature', translate to target_temp_high/low automatically.
+        if (domain === "climate" && service === "set_temperature" && data && "temperature" in data && !("target_temp_high" in data) && entityId) {
+          try {
+            const state = await ha.getState(entityId);
+            const hvacMode = state?.state;
+            if (hvacMode === "heat_cool" || hvacMode === "auto") {
+              const temp = Number(data.temperature);
+              data = { target_temp_low: temp - 2, target_temp_high: temp + 2 };
+              console.log(`[tool] translated climate temperature→range for ${entityId} (${hvacMode} mode): ${temp} → ${temp-2}/${temp+2}`);
+            }
+          } catch (e) {
+            console.log(`[tool] climate translation check failed: ${e}`);
+          }
+        }
+
         // Fire-and-forget for slow services that HA blocks on (covers, vacuums, etc.)
         // These devices take seconds to physically actuate but the LLM doesn't need the confirmation
         const fireAndForget = new Set(["cover", "vacuum", "lawn_mower", "valve"]);
         if (fireAndForget.has(domain)) {
-          ha.callService(
-            domain,
-            input.service as string,
-            input.entity_id as string | undefined,
-            input.data as Record<string, unknown> | undefined
-          ).catch((e) => console.log(`[tool] call_service fire-and-forget failed: ${e}`));
+          ha.callService(domain, service, entityId, data)
+            .catch((e) => console.log(`[tool] call_service fire-and-forget failed: ${e}`));
           result = { success: true, fire_and_forget: true };
         } else {
-          result = await ha.callService(
-            domain,
-            input.service as string,
-            input.entity_id as string | undefined,
-            input.data as Record<string, unknown> | undefined
-          );
+          result = await ha.callService(domain, service, entityId, data);
         }
         break;
       }
