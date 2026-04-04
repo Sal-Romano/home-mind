@@ -25,6 +25,16 @@ const LAYOUT_TEMPLATE = `
 {{ {"floors": ns.floors, "unassigned": orphans.areas} | tojson }}
 `.trim();
 
+/**
+ * Domain prefixes we care about for home control.
+ * Filters out bloat like update.*, button.*, binary_sensor.*, etc.
+ */
+const RELEVANT_DOMAINS = new Set([
+  "light", "switch", "cover", "climate", "lock", "media_player",
+  "fan", "vacuum", "lawn_mower", "water_heater", "valve",
+  "humidifier", "alarm_control_panel", "script", "scene", "automation",
+]);
+
 interface AreaData {
   id: string;
   name: string;
@@ -68,12 +78,24 @@ export class TopologyScanner {
     try {
       const raw = await this.ha.renderTemplate(LAYOUT_TEMPLATE);
       const data = JSON.parse(raw.trim()) as LayoutData;
+
+      // Filter to only relevant control domains (skip sensors, buttons, updates, etc.)
+      const filter = (entities: string[]) =>
+        entities.filter((e) => RELEVANT_DOMAINS.has(e.split(".")[0]));
+
+      for (const floor of data.floors) {
+        for (const area of floor.areas) area.entities = filter(area.entities);
+      }
+      for (const area of data.unassigned) area.entities = filter(area.entities);
+
       this.layoutText = this.buildLayout(data);
       this.lastScanTime = Date.now();
 
       const floorCount = data.floors.length;
       const areaCount = data.floors.reduce((n, f) => n + f.areas.length, 0) + data.unassigned.length;
-      console.log(`[topology] Scanned home layout: ${floorCount} floors, ${areaCount} areas`);
+      const entityCount = data.floors.reduce((n, f) => n + f.areas.reduce((m, a) => m + a.entities.length, 0), 0)
+        + data.unassigned.reduce((n, a) => n + a.entities.length, 0);
+      console.log(`[topology] Scanned home layout: ${floorCount} floors, ${areaCount} areas, ${entityCount} entities (filtered to control domains)`);
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       console.warn(`[topology] Scan failed — home layout unavailable: ${msg}`);
